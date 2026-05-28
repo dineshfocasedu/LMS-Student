@@ -39,17 +39,15 @@ function VideoItem({ item, productId, initialProgress }) {
   const [loadingUrl, setLoadingUrl] = useState(false)
   const [urlError,   setUrlError]  = useState('')
   const videoRef       = useRef(null)
-  const cachedRef      = useRef(null)   // cached stream URL (prevents re-fetching token)
+  const cachedRef      = useRef(null)
   const watchedRef     = useRef(initialProgress?.watchedSeconds || 0)
   const iframeRef      = useRef(null)
   const seekDoneRef = useRef(false)
   const lastPos     = initialProgress?.lastPosition || 0
 
-  // Destroy hls.js and revoke any blob URL on unmount
   useEffect(() => () => {
     if (cachedRef.current?.startsWith('blob:')) URL.revokeObjectURL(cachedRef.current)
   }, [])
-
 
   async function toggle() {
     if (open) { videoRef.current?.pause(); setOpen(false); return }
@@ -58,13 +56,10 @@ function VideoItem({ item, productId, initialProgress }) {
     setLoadingUrl(true); setUrlError('')
     try {
       const { url, embedUrl } = await apiFetch(`/api/purchase/stream-url/${item._id}`)
-
       if (embedUrl) {
         cachedRef.current = embedUrl
         setStreamUrl(embedUrl); setOpen(true)
       } else {
-        // Legacy Bunny Storage: use <video src> directly with the pre-signed path URL.
-        // Browser handles range requests natively — video starts immediately, no full download.
         cachedRef.current = url
         setStreamUrl(url); setOpen(true)
       }
@@ -75,7 +70,6 @@ function VideoItem({ item, productId, initialProgress }) {
     }
   }
 
-  // Seek to last position — called from both loadedmetadata and canplay (fallback)
   function doSeek() {
     const v = videoRef.current
     if (!v || seekDoneRef.current || lastPos < 5) return
@@ -83,7 +77,6 @@ function VideoItem({ item, productId, initialProgress }) {
     seekDoneRef.current = true
   }
 
-  // position = where they are in video (for resume), watched = cumulative seconds watched
   const savePos = useCallback(async (position, token, watched) => {
     const lastPosition   = Math.floor(position || 0)
     const watchedSeconds = Math.floor(watched  ?? watchedRef.current)
@@ -96,7 +89,6 @@ function VideoItem({ item, productId, initialProgress }) {
       watchedSeconds: watchedRef.current,
     })
     if (token) {
-      // keepalive fetch — survives page unload (close tab / navigate away)
       fetch(`${import.meta.env.VITE_API_BASE}/api/purchase/progress`, {
         method: 'POST',
         headers: {
@@ -112,7 +104,6 @@ function VideoItem({ item, productId, initialProgress }) {
     }
   }, [item._id, productId])
 
-  // Track watch time for Bunny Stream iframe — save only on close or tab hide (no periodic calls)
   useEffect(() => {
     if (!open || !streamUrl?.includes('iframe.mediadelivery.net')) return
     const openedAt = Date.now()
@@ -121,22 +112,19 @@ function VideoItem({ item, productId, initialProgress }) {
       const watched = Math.max(elapsed, watchedRef.current)
       if (watched > 5) {
         watchedRef.current = watched
-        savePos(0, null, watched)  // position=0 → server skips lastPosition update
+        savePos(0, null, watched)
       }
     }
   }, [open, streamUrl, savePos])
 
-  // Save when tab becomes hidden (close tab, switch app, lock phone)
   useEffect(() => {
     function onVisibilityChange() {
       if (!document.hidden) return
       const v = videoRef.current
       if (v && v.currentTime > 1) {
-        // Native video: save actual position
         const token = localStorage.getItem('student_token')
         savePos(v.currentTime, token)
       } else if (watchedRef.current > 1) {
-        // Iframe video: save watched seconds only
         savePos(0, null, watchedRef.current)
       }
     }
@@ -171,7 +159,6 @@ function VideoItem({ item, productId, initialProgress }) {
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
               </svg>
             : <svg className={`w-4 h-4 ${open ? 'text-white' : 'text-indigo-600'}`} fill="currentColor" viewBox="0 0 20 20">
-
                 {open
                   ? <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
                   : <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
@@ -211,6 +198,7 @@ function VideoItem({ item, productId, initialProgress }) {
                 className="w-full"
                 style={{ height: '300px', border: 'none' }}
                 allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"
+                referrerPolicy="origin"
                 allowFullScreen
               />
             </div>
@@ -269,8 +257,6 @@ function PdfPage({ pdf, pageNum, containerWidth }) {
   )
 }
 
-// Full-screen PDF viewer using PDF.js canvas rendering
-// No download button, no print option, no text selection, no native PDF toolbar
 function PdfViewer({ blobUrl, title, onClose }) {
   const [pdfDoc,   setPdfDoc]   = useState(null)
   const [numPages, setNumPages] = useState(0)
@@ -278,7 +264,6 @@ function PdfViewer({ blobUrl, title, onClose }) {
   const [error,    setError]    = useState('')
   const containerRef = useRef(null)
 
-  // Block Ctrl+P (print) and Ctrl+S (save) inside the modal
   useEffect(() => {
     function blockShortcuts(e) {
       if ((e.ctrlKey || e.metaKey) && ['p', 's', 'c'].includes(e.key.toLowerCase())) {
@@ -291,7 +276,6 @@ function PdfViewer({ blobUrl, title, onClose }) {
     return () => document.removeEventListener('keydown', blockShortcuts, true)
   }, [])
 
-  // Measure container width for correct canvas scale
   useEffect(() => {
     function measure() {
       if (containerRef.current) setWidth(containerRef.current.clientWidth || 600)
@@ -301,7 +285,6 @@ function PdfViewer({ blobUrl, title, onClose }) {
     return () => window.removeEventListener('resize', measure)
   }, [])
 
-  // Load the PDF from the blob URL
   useEffect(() => {
     let cancelled = false
     let task
@@ -311,7 +294,6 @@ function PdfViewer({ blobUrl, title, onClose }) {
         const pdf = await task.promise
         if (!cancelled) { setPdfDoc(pdf); setNumPages(pdf.numPages) }
       } catch (e) {
-        // Ignore cancellation errors from StrictMode double-invoke cleanup
         if (!cancelled) setError('Unable to load PDF — ' + (e?.message || ''))
       }
     }
@@ -324,7 +306,6 @@ function PdfViewer({ blobUrl, title, onClose }) {
       className="fixed inset-0 z-50 flex flex-col bg-gray-900"
       onContextMenu={e => e.preventDefault()}
     >
-      {/* Toolbar — no download, no print */}
       <div className="flex items-center justify-between px-4 py-2.5 bg-gray-800 flex-shrink-0 select-none">
         <div className="flex items-center gap-2">
           <svg className="w-4 h-4 text-red-400 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -343,7 +324,6 @@ function PdfViewer({ blobUrl, title, onClose }) {
         </button>
       </div>
 
-      {/* Canvas pages */}
       <div
         ref={containerRef}
         className="flex-1 overflow-y-auto px-3 py-4 bg-gray-700"
