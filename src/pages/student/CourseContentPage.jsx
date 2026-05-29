@@ -194,20 +194,30 @@ function PdfPage({ pdf, pageNum, containerWidth }) {
     let cancelled = false
     pdf.getPage(pageNum).then(page => {
       if (cancelled) return
+      // Render at devicePixelRatio resolution so text stays sharp on retina/mobile screens
+      const dpr          = Math.min(window.devicePixelRatio || 1, 3)
       const baseViewport = page.getViewport({ scale: 1 })
       const scale        = (containerWidth || 600) / baseViewport.width
-      const viewport     = page.getViewport({ scale })
+      const viewport     = page.getViewport({ scale: scale * dpr })
       const canvas       = canvasRef.current
       if (!canvas) return
       canvas.width  = viewport.width
       canvas.height = viewport.height
+      // CSS size stays at logical pixels — browser scales up from the hi-res canvas
+      canvas.style.width  = `${Math.round(viewport.width  / dpr)}px`
+      canvas.style.height = `${Math.round(viewport.height / dpr)}px`
       page.render({ canvasContext: canvas.getContext('2d'), viewport })
     })
     return () => { cancelled = true }
   }, [pdf, pageNum, containerWidth])
   return (
+<<<<<<< HEAD
     <canvas ref={canvasRef} className="w-full block mb-3 shadow-sm rounded"
       onContextMenu={e => e.preventDefault()} style={{ userSelect: 'none' }} />
+=======
+    <canvas ref={canvasRef} className="block mb-3 shadow-sm rounded"
+      onContextMenu={e => e.preventDefault()} style={{ userSelect: 'none', maxWidth: '100%' }} />
+>>>>>>> 6a0a9c4 (fix)
   )
 }
 
@@ -349,6 +359,60 @@ function PdfItem({ item, badge }) {
   )
 }
 
+<<<<<<< HEAD
+=======
+// Test series row: question paper + optional Answer Key button below
+function TestSeriesItem({ item }) {
+  const [answerLoading, setAnswerLoading] = useState(false)
+  const [answerBlobUrl, setAnswerBlobUrl] = useState(null)
+  const [answerOpen,    setAnswerOpen]    = useState(false)
+
+  function closeAnswer() {
+    setAnswerOpen(false)
+    if (answerBlobUrl) setTimeout(() => { URL.revokeObjectURL(answerBlobUrl); setAnswerBlobUrl(null) }, 300)
+  }
+
+  async function openAnswer() {
+    if (answerBlobUrl) { setAnswerOpen(true); return }
+    setAnswerLoading(true)
+    try {
+      const data        = await apiFetch(`/api/purchase/answer-url/${item._id}`)
+      const token       = localStorage.getItem('student_token')
+      const res         = await fetch(data.url, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
+      if (!res.ok) throw new Error('Unable to open answer PDF.')
+      setAnswerBlobUrl(URL.createObjectURL(await res.blob()))
+      setAnswerOpen(true)
+    } catch {
+      alert('Unable to open answer PDF. Please try again.')
+    } finally {
+      setAnswerLoading(false)
+    }
+  }
+
+  return (
+    <div className="space-y-1">
+      <PdfItem item={item} badge={{ label: 'Question Paper', color: 'text-rose-700 bg-rose-50 group-hover:bg-rose-100' }} />
+      {item.answerSize > 0 && (
+        <button onClick={openAnswer} disabled={answerLoading}
+          className="w-full flex items-center gap-2 px-4 py-2 bg-green-50 border border-green-100 rounded-xl hover:bg-green-100 transition-colors text-left disabled:opacity-60">
+          {answerLoading
+            ? <svg className="w-3.5 h-3.5 text-green-500 animate-spin flex-shrink-0" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>
+            : <svg className="w-3.5 h-3.5 text-green-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 8a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd"/></svg>
+          }
+          <span className="text-xs font-semibold text-green-700">
+            {answerLoading ? 'Loading…' : 'View Answer Key'}
+          </span>
+          <span className="ml-auto text-[10px] text-green-500 font-medium">PDF</span>
+        </button>
+      )}
+      {answerOpen && answerBlobUrl && (
+        <PdfViewer blobUrl={answerBlobUrl} title={`${item.title} — Answer Key`} onClose={closeAnswer} />
+      )}
+    </div>
+  )
+}
+
+>>>>>>> 6a0a9c4 (fix)
 // Group items: subject → folder → items
 function groupBySubjectFolder(items) {
   const subjectOrder = []
@@ -620,10 +684,14 @@ export default function CourseContentPage() {
                   key={subject}
                   subject={subject}
                   folders={folders}
+<<<<<<< HEAD
                   renderItem={item => (
                     <PdfItem key={item._id} item={item}
                       badge={{ label: 'Question Paper', color: 'text-rose-700 bg-rose-50 group-hover:bg-rose-100' }} />
                   )}
+=======
+                  renderItem={item => <TestSeriesItem key={item._id} item={item} />}
+>>>>>>> 6a0a9c4 (fix)
                 />
               ))}
             </div>
