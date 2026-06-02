@@ -211,13 +211,8 @@ function PdfPage({ pdf, pageNum, containerWidth }) {
     return () => { cancelled = true }
   }, [pdf, pageNum, containerWidth])
   return (
-<<<<<<< HEAD
-    <canvas ref={canvasRef} className="w-full block mb-3 shadow-sm rounded"
-      onContextMenu={e => e.preventDefault()} style={{ userSelect: 'none' }} />
-=======
     <canvas ref={canvasRef} className="block mb-3 shadow-sm rounded"
       onContextMenu={e => e.preventDefault()} style={{ userSelect: 'none', maxWidth: '100%' }} />
->>>>>>> 6a0a9c4 (fix)
   )
 }
 
@@ -359,8 +354,6 @@ function PdfItem({ item, badge }) {
   )
 }
 
-<<<<<<< HEAD
-=======
 // Test series row: question paper + optional Answer Key button below
 function TestSeriesItem({ item }) {
   const [answerLoading, setAnswerLoading] = useState(false)
@@ -412,7 +405,6 @@ function TestSeriesItem({ item }) {
   )
 }
 
->>>>>>> 6a0a9c4 (fix)
 // Group items: subject → folder → items
 function groupBySubjectFolder(items) {
   const subjectOrder = []
@@ -477,19 +469,28 @@ export default function CourseContentPage() {
   const navigate       = useNavigate()
   const courseInfo     = location.state?.item || null
 
-  const [content,    setContent]    = useState([])
-  const [progress,   setProgress]   = useState({})
-  const [loading,    setLoading]    = useState(true)
-  const [loadError,  setLoadError]  = useState('')
-  const [activeTab,  setActiveTab]  = useState('lecture')
-  const [activeTSType, setActiveTSType] = useState('chapter_wise')
+  const [content,       setContent]       = useState([])
+  const [progress,      setProgress]      = useState({})
+  const [loading,       setLoading]       = useState(true)
+  const [loadError,     setLoadError]     = useState('')
+  const [activeTab,     setActiveTab]     = useState('lecture')
+  const [activeTSType,  setActiveTSType]  = useState('chapter_wise')
+  const [accessStatus,  setAccessStatus]  = useState({ loading: true, hasAccess: false })
 
   useEffect(() => {
+    setLoading(true)
+    setAccessStatus({ loading: true, hasAccess: false })
     Promise.all([
+      apiFetch(`/api/purchase/check-access/${productId}`),
       apiFetch(`/api/purchase/content?productId=${productId}`),
       apiFetch(`/api/purchase/progress?productId=${productId}`),
     ])
-      .then(([contentData, progressData]) => {
+      .then(([accessData, contentData, progressData]) => {
+        setAccessStatus(accessData)
+        if (!accessData.hasAccess) {
+          setLoadError(`Your access to this product has expired on ${new Date(accessData.expiresAt).toLocaleDateString()}. Please contact support to renew your access.`)
+          return
+        }
         setContent(contentData.content || [])
         setProgress(progressData.progress || {})
       })
@@ -582,6 +583,36 @@ export default function CourseContentPage() {
                 {t.label} ({t.count})
               </button>
             ))}
+          </div>
+        )}
+
+        {/* Access validity info */}
+        {!loading && !loadError && accessStatus.hasAccess && accessStatus.daysRemaining !== null && (
+          <div className={`mb-4 p-3 rounded-lg flex items-start gap-3 ${
+            accessStatus.daysRemaining > 30
+              ? 'bg-blue-50 border border-blue-200'
+              : 'bg-amber-50 border border-amber-200'
+          }`}>
+            <svg className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
+              accessStatus.daysRemaining > 30 ? 'text-blue-600' : 'text-amber-600'
+            }`} fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M18 5v8a2 2 0 01-2 2h-5l-5 4v-4H4a2 2 0 01-2-2V5a2 2 0 012-2h12a2 2 0 012 2zm-11-1a1 1 0 11-2 0 1 1 0 012 0zm3 1a1 1 0 100-2 1 1 0 000 2zm3-1a1 1 0 11-2 0 1 1 0 012 0z" clipRule="evenodd" />
+            </svg>
+            <div className="flex-1 text-sm">
+              <p className={`font-medium ${
+                accessStatus.daysRemaining > 30 ? 'text-blue-900' : 'text-amber-900'
+              }`}>
+                {accessStatus.daysRemaining > 30
+                  ? `Access valid for ${accessStatus.daysRemaining} more days`
+                  : `⚠️ Access expires in ${accessStatus.daysRemaining} days`
+                }
+              </p>
+              <p className={`text-xs mt-0.5 ${
+                accessStatus.daysRemaining > 30 ? 'text-blue-700' : 'text-amber-700'
+              }`}>
+                Expires on {new Date(accessStatus.expiresAt).toLocaleDateString()}
+              </p>
+            </div>
           </div>
         )}
 
@@ -684,14 +715,7 @@ export default function CourseContentPage() {
                   key={subject}
                   subject={subject}
                   folders={folders}
-<<<<<<< HEAD
-                  renderItem={item => (
-                    <PdfItem key={item._id} item={item}
-                      badge={{ label: 'Question Paper', color: 'text-rose-700 bg-rose-50 group-hover:bg-rose-100' }} />
-                  )}
-=======
                   renderItem={item => <TestSeriesItem key={item._id} item={item} />}
->>>>>>> 6a0a9c4 (fix)
                 />
               ))}
             </div>

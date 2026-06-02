@@ -52,7 +52,13 @@ export function AuthProvider({ children }) {
         const updated = { ...fresh, id: fresh.id || parsed.id }
         persist(updated)
       })
-      .catch(() => clear())
+      .catch(err => {
+        // Only clear if it's a device logout error, not network errors
+        if (err.message === 'You have been logged out - login from another device') {
+          clear()
+        }
+        // For other errors (network, server), keep the user logged in and retry later
+      })
       .finally(() => setLoading(false))
   }, [])
 
